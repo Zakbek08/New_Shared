@@ -19,6 +19,10 @@ npm run verify                                            # typecheck + 37 tests
 `DEV_AUTH_BYPASS` signs in a fake admin and is **refused** when `NODE_ENV=production` or `DATA_MODE=live`.
 Sample mode shows a banner on every screen and a `# SAMPLE DATA` line in CSV exports.
 
+## Run with your own CSV exports
+
+See `docs/CSV_EXPORT_GUIDE.md` (`npm run check-csv -- <dir>` validates and cleans the files first).
+
 ## Run (live)
 
 Set the variable *names* in `.env.example` through your secret manager, then `DATA_MODE=live`. Without Entra settings the

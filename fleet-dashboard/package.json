@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "tsx watch src/server/main.ts",
     "start": "tsx src/server/main.ts",
+    "check-csv": "tsx scripts/check-csv.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --import tsx --test \"src/**/*.test.ts\"",
     "verify": "npm run typecheck && npm test"

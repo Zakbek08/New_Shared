@@ -6,7 +6,8 @@ export interface Settings {
   readonly port: number;
   readonly baseUrl: string;
   readonly sessionSecret: string;
-  readonly dataMode: "sample" | "live";
+  readonly dataMode: "sample" | "live" | "csv";
+  readonly csvImportDir: string | undefined;
   readonly allowPartialLive: boolean;
   readonly devAuthBypass: boolean;
   readonly entra: { tenantId: string; clientId: string; clientSecret: string } | null;
@@ -25,14 +26,16 @@ const posInt = (v: string | undefined, d: number): number => { const n = Number(
 export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
   const nodeEnv = env["NODE_ENV"] ?? "development";
   const prod = nodeEnv === "production";
-  const dataMode = env["DATA_MODE"] === "live" ? "live" : "sample";
+  const dataMode = env["DATA_MODE"] === "live" ? "live" : env["DATA_MODE"] === "csv" ? "csv" : "sample";
   const devAuthBypass = env["DEV_AUTH_BYPASS"] === "true";
   const entra = env["ENTRA_TENANT_ID"] && env["ENTRA_CLIENT_ID"] && env["ENTRA_CLIENT_SECRET"]
     ? { tenantId: env["ENTRA_TENANT_ID"], clientId: env["ENTRA_CLIENT_ID"], clientSecret: env["ENTRA_CLIENT_SECRET"] } : null;
   const secret = env["SESSION_SECRET"] ?? "";
 
   if (prod && devAuthBypass) throw new Error("DEV_AUTH_BYPASS must not be set when NODE_ENV=production");
-  if (devAuthBypass && dataMode !== "sample") throw new Error("DEV_AUTH_BYPASS is only allowed with DATA_MODE=sample");
+  // Bypass with real CSV data is a local preview only: main.ts binds it to 127.0.0.1. Never with live connectors.
+  if (devAuthBypass && dataMode === "live") throw new Error("DEV_AUTH_BYPASS is not allowed with DATA_MODE=live");
+  if (dataMode === "csv" && !(env["CSV_IMPORT_DIR"] ?? "")) throw new Error("DATA_MODE=csv requires CSV_IMPORT_DIR");
   if (!entra && !devAuthBypass) throw new Error("Sign-in is not configured: set ENTRA_TENANT_ID, ENTRA_CLIENT_ID, ENTRA_CLIENT_SECRET (or DEV_AUTH_BYPASS=true for local sample data). The dashboard is never served unauthenticated.");
   if (secret.length < 32) throw new Error("SESSION_SECRET must be at least 32 characters");
   if (prod && !(env["APP_BASE_URL"] ?? "").startsWith("https://")) throw new Error("APP_BASE_URL must be https in production");
@@ -47,5 +50,6 @@ export function loadSettings(env: NodeJS.ProcessEnv = process.env): Settings {
     retentionDaysIncidents: posInt(env["RETENTION_DAYS_INCIDENTS"], 400),
     auditLogPath: env["AUDIT_LOG_PATH"] || undefined,
     controlUpImportDir: env["CONTROLUP_IMPORT_DIR"] || undefined,
+    csvImportDir: env["CSV_IMPORT_DIR"] || undefined,
   };
 }

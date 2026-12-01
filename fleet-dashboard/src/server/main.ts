@@ -15,6 +15,8 @@ if (settings.dataMode === "live" && !settings.allowPartialLive) {
 }
 setInterval(() => void store.refresh().catch(() => undefined), settings.refreshIntervalMinutes * 60_000).unref();
 
-createApp({ settings, store, audit, clock }).listen(settings.port, () => {
-  process.stdout.write(`fleet-dashboard listening on :${settings.port} (data: ${settings.dataMode})\n`);
-});
+// Without real sign-in (DEV_AUTH_BYPASS) the server is reachable from this machine only.
+const host = settings.devAuthBypass ? "127.0.0.1" : undefined;
+const onListen = () => process.stdout.write(`fleet-dashboard listening on ${host ?? "all interfaces"}:${settings.port} (data: ${settings.dataMode})\n`);
+const app = createApp({ settings, store, audit, clock });
+if (host) app.listen(settings.port, host, onListen); else app.listen(settings.port, onListen);

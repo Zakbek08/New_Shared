@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { addDays, dayOf } from "../domain/dates.ts";
 import { joinAll, type DeviceMapping, type RawIncident, type RawMetric } from "../domain/join.ts";
 import type { Device, FleetData, SourceName, SourceStatus } from "../domain/types.ts";
-import { importDevices, importIncidents, importMappings, importMetrics, type ImportResult } from "../ingest/csv.ts";
+import { FILE_NAMES, importByKind, importDevices, importIncidents, importMappings, importMetrics, type FileKind, type ImportResult } from "../ingest/csv.ts";
 import { buildSampleData } from "../sources/sample.ts";
 import { createControlUpAdapter } from "../sources/controlup.ts";
 import { createIntuneAdapter } from "../sources/intune.ts";
@@ -55,27 +55,34 @@ export function createStore(s: Settings, clock: () => string): Store {
     catch (e) { setStatus(name, { state: "disconnected", errorSummary: (e as Error).message.slice(0, 200) }); return null; }
   }
 
-  function loadCsvDir(): void {
-    const dir = s.controlUpImportDir;
-    if (!dir) return;
+  /** Read whichever of the four export files exist in `dir`. Missing files leave that source "not configured". */
+  function loadCsvDir(dir: string, kinds: readonly FileKind[] = ["devices", "metrics", "incidents", "mappings"]): void {
+    const asOf = clock();
     const read = (f: string) => (existsSync(join(dir, f)) ? readFileSync(join(dir, f), "utf8") : null);
-    const m = read("controlup_metrics.csv"), map = read("device_map.csv");
-    if (map) { const r = importMappings(map); if (!r.fatal) mappings = r.rows; }
-    if (m) {
-      const r = importMetrics(m);
-      if (r.fatal) setStatus("controlup", { state: "disconnected", errorSummary: r.fatal });
-      else { metrics = r.rows; setStatus("controlup", { state: "csv_import", lastSuccessfulRefreshAt: clock(), recordCount: r.rows.length, errorSummary: r.errors.length ? `${r.errors.length} rows rejected` : null, note: "Loaded from scheduled CSV import." }); }
-    }
+    const apply = <T>(kind: FileKind, source: SourceName | null, assign: (rows: T[]) => void) => {
+      if (!kinds.includes(kind)) return;
+      const text = read(FILE_NAMES[kind]);
+      if (text === null) { if (source) setStatus(source, { state: "not_configured", errorSummary: `File not found: ${FILE_NAMES[kind]}` }); return; }
+      const r = importByKind(kind, text, asOf) as ImportResult<T>;
+      if (r.fatal) { if (source) setStatus(source, { state: "disconnected", errorSummary: r.fatal.slice(0, 200) }); return; }
+      assign(r.rows);
+      if (source) setStatus(source, { state: "csv_import", lastSuccessfulRefreshAt: asOf, recordCount: r.rows.length, errorSummary: r.errors.length ? `${r.errors.length} of ${r.rowsRead} rows rejected (run npm run check-csv for details)` : null, note: `Loaded from ${FILE_NAMES[kind]}` });
+    };
+    apply<Device>("devices", "intune", (r) => { devices = r; });
+    apply<RawMetric>("metrics", "controlup", (r) => { metrics = r; });
+    apply<RawIncident>("incidents", "servicenow", (r) => { incidents = r; });
+    apply<DeviceMapping>("mappings", null, (r) => { mappings = r; });
   }
 
   return {
     get: () => current,
     async refresh() {
       if (s.dataMode === "sample") { current = buildSampleData(clock()); return; }
+      if (s.dataMode === "csv") { loadCsvDir(s.csvImportDir as string); rebuild(); return; }
       const d = await pull("intune", intune); if (d) devices = d;
       const i = await pull("servicenow", snow); if (i) incidents = i;
       setStatus("controlup", { note: "No API adapter: CSV import only until product/version is confirmed." });
-      loadCsvDir();
+      if (s.controlUpImportDir) { const t = existsSync(join(s.controlUpImportDir, FILE_NAMES.metrics)); if (t) { loadCsvDir(s.controlUpImportDir, ["metrics", "mappings"]); } }
       rebuild();
     },
     importCsv(kind, text) {

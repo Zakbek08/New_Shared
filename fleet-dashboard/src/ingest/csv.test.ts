@@ -72,3 +72,13 @@ test("export neutralises spreadsheet formulas and quotes fields (negative contro
   assert.equal(neutraliseFormula("plain"), "plain");
   assert.equal(toCsv(["a"], [["=cmd|' /C calc'!A0"], ['x,"y"']]), `a\r\n'=cmd|' /C calc'!A0\r\n"x,""y"""\r\n`);
 });
+
+test("keepOnlyAccepted strips personal-data columns so a raw export can be loaded (negative control: raw file is refused)", async () => {
+  const { keepOnlyAccepted } = await import("./csv.ts");
+  const raw = "incident_id,caller_id,ci_ref,short_description,opened_at\nINC1,jdoe,ci1,my laptop broke,2026-11-01T10:00:00Z\n";
+  assert.ok(importIncidents(raw).fatal);
+  const k = keepOnlyAccepted(raw, "incidents");
+  assert.deepEqual(k.dropped, ["caller_id", "short_description"]);
+  assert.equal(importIncidents(k.text).rows.length, 1);
+  assert.doesNotMatch(k.text, /jdoe|broke/);
+});

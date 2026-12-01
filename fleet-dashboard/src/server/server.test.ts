@@ -31,7 +31,7 @@ test("settings fail closed", () => {
   assert.throws(() => loadSettings({ ...ENV, NODE_ENV: "production", APP_BASE_URL: "https://x" }), /DEV_AUTH_BYPASS must not be set/);
   assert.throws(() => loadSettings({ NODE_ENV: "development", SESSION_SECRET: "x".repeat(40) }), /Sign-in is not configured/);
   assert.throws(() => loadSettings({ ...ENV, SESSION_SECRET: "short" }), /SESSION_SECRET/);
-  assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "live" }), /only allowed with DATA_MODE=sample/);
+  assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "live" }), /not allowed with DATA_MODE=live/);
 });
 
 test("every data endpoint requires a session", async () => {
@@ -108,4 +108,23 @@ test("Entra app roles map to the highest granted dashboard role; no role => null
   assert.equal(roleFromClaims(["Fleet.Analyst"], map), "it_analyst");
   assert.equal(roleFromClaims(["Other"], map), null);
   assert.equal(roleFromClaims([], { viewer: [], it_analyst: [], admin: [] }), null);
+});
+
+test("CSV mode loads the export folder, joins via mapping, and is not labelled sample", async () => {
+  const { mkdtempSync, copyFileSync, readdirSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const dir = mkdtempSync(join(tmpdir(), "csv-"));
+  const tpl = new URL("../../templates/", import.meta.url).pathname;
+  for (const f of readdirSync(tpl)) copyFileSync(join(tpl, f), join(dir, f));
+  const s = loadSettings({ ...ENV, DATA_MODE: "csv", CSV_IMPORT_DIR: dir });
+  const st = createStore(s, clock);
+  await st.refresh();
+  const d = st.get();
+  assert.equal(d.isSample, false);
+  assert.equal(d.devices.length, 1);
+  assert.equal(d.metrics.length, 1); // joined through device_map.csv or identity key
+  assert.equal(d.sources.find((x) => x.source === "intune")?.state, "csv_import");
+  assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "csv" }), /CSV_IMPORT_DIR/);
+  assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "live" }), /not allowed with DATA_MODE=live/);
 });

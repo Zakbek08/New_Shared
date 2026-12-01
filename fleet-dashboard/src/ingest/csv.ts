@@ -173,3 +173,31 @@ export function importMappings(text: string): ImportResult<DeviceMapping> {
     (r): DeviceMapping => ({ source: r.source, sourceId: r.source_id, deviceKey: r.device_key }),
   );
 }
+
+/** Accepted columns per file kind (single source of truth for the checker and the cleaner). */
+export const COLUMNS = {
+  devices: ["device_key", "intune_id", "manufacturer", "model", "os_version", "site", "compliance_state", "management_state", "enrolled_at", "last_check_in_at"],
+  metrics: ["controlup_id", "day", "uptime_pct", "boot_seconds", "logon_seconds", "cpu_pressure_pct", "memory_pressure_pct", "crash_count", "freeze_count", "session_count"],
+  incidents: ["incident_id", "ci_ref", "opened_at", "resolved_at", "category", "priority", "state", "reopen_count"],
+  mappings: ["source", "source_id", "device_key"],
+} as const;
+export const FILE_NAMES = { devices: "intune_devices.csv", metrics: "controlup_metrics.csv", incidents: "servicenow_incidents.csv", mappings: "device_map.csv" } as const;
+export type FileKind = keyof typeof COLUMNS;
+
+export function importByKind(kind: FileKind, text: string, asOf: string, staleAfterDays = 14): ImportResult<unknown> {
+  return kind === "devices" ? importDevices(text, asOf, staleAfterDays) : kind === "metrics" ? importMetrics(text) : kind === "incidents" ? importIncidents(text) : importMappings(text);
+}
+
+/**
+ * Keep only the accepted columns (dropping personal-data and any other extra columns) so a raw
+ * portal export can be reduced to the template. Returns the dropped header names for reporting.
+ */
+export function keepOnlyAccepted(text: string, kind: FileKind): { text: string; dropped: string[] } {
+  const table = parseCsv(text);
+  const header = (table[0] ?? []).map((h) => h.trim().toLowerCase());
+  const allowed = new Set<string>(COLUMNS[kind]);
+  const keep = header.map((h, i) => (allowed.has(h) ? i : -1)).filter((i) => i >= 0);
+  const dropped = header.filter((h) => !allowed.has(h));
+  const out = table.map((row) => keep.map((i) => row[i] ?? ""));
+  return { text: toCsv(out[0] ?? [], out.slice(1)), dropped };
+}
