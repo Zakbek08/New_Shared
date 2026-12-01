@@ -1,0 +1,2 @@
+incident_id,ci_ref,opened_at,resolved_at,category,priority,state,reopen_count
+INC0000001,00000000-0000-0000-0000-000000000001,2026-11-20T10:00:00Z,2026-11-21T15:30:00Z,hardware,3,Resolved,0

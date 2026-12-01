@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Laptop Fleet Health</title>
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div id="sample-banner" class="banner" role="status" hidden>SAMPLE DATA &mdash; synthetic, deterministic demo data. These are not findings about real company devices.</div>
+<header class="top">
+  <h1>Laptop Fleet Health</h1>
+  <div class="top-right"><span id="role-chip" class="chip"></span><button id="logout" type="button">Sign out</button></div>
+</header>
+<main id="main">
+  <section aria-labelledby="f-h" class="card">
+    <h2 id="f-h">Filters</h2>
+    <form id="filters" class="filters">
+      <label>Range
+        <select id="preset"><option value="7">Last 7 days</option><option value="30" selected>Last 30 days</option><option value="90">Last 90 days</option><option value="180">Last 180 days</option><option value="custom">Custom</option></select></label>
+      <label>From <input type="date" id="from"></label>
+      <label>To <input type="date" id="to"></label>
+      <label>Manufacturer <select id="manufacturer"></select></label>
+      <label>Model <select id="model"></select></label>
+      <label>OS version <select id="osVersion"></select></label>
+      <label>Site / group <select id="site"></select></label>
+      <button type="submit">Apply</button>
+    </form>
+    <p id="freshness" class="muted"></p>
+  </section>
+
+  <section aria-labelledby="o-h"><h2 id="o-h">Fleet overview</h2><div id="tiles" class="tiles"></div></section>
+
+  <section class="card" aria-labelledby="m-h">
+    <div class="row"><h2 id="m-h">Model comparison</h2><button id="export-models" type="button" hidden>Export CSV</button></div>
+    <p class="muted">Scores are inferred from measured facts using the visible weights; they show association, not cause. Models below the minimum sample are not ranked.</p>
+    <div class="scroll"><table id="models"><caption class="sr">Model comparison. Select a model name for details.</caption>
+      <thead><tr><th>Rank</th><th>Manufacturer</th><th>Model</th><th>Active devices</th><th>Score</th><th>Assessment</th><th>Uptime %</th><th>Boot median s</th><th>Boot p95 s</th><th>Crashes / freezes</th><th>Incidents /100 device-months</th><th>Confidence</th></tr></thead>
+      <tbody></tbody></table></div>
+  </section>
+
+  <section class="card" id="detail" aria-labelledby="d-h" hidden tabindex="-1"><h2 id="d-h">Model detail</h2><div id="detail-body"></div></section>
+
+  <section class="card" aria-labelledby="t-h">
+    <div class="row"><h2 id="t-h">Trend</h2>
+      <label>Metric <select id="trend-metric"><option value="uptimePct">Uptime %</option><option value="bootMedianSeconds">Boot median (s)</option><option value="crashFreezePer100DeviceDays">Crashes+freezes /100 device-days</option><option value="incidents">Incidents opened</option></select></label></div>
+    <div id="trend"></div><p id="trend-note" class="muted"></p>
+  </section>
+
+  <section class="card" id="attention-sec" aria-labelledby="a-h" hidden>
+    <div class="row"><h2 id="a-h">Needs attention</h2><button id="export-attention" type="button">Export CSV</button></div>
+    <p class="muted">Each flag states its trigger. A flag is a prompt to look, not a verdict on the device or model.</p>
+    <div class="scroll"><table id="attention"><caption class="sr">Devices needing attention</caption>
+      <thead><tr><th>Device key</th><th>Model</th><th>Severity</th><th>Reason</th><th>Last data</th><th>Records</th></tr></thead><tbody></tbody></table></div>
+  </section>
+
+  <section class="card" id="sources-sec" aria-labelledby="s-h" hidden>
+    <div class="row"><h2 id="s-h">Data sources</h2><button id="refresh" type="button" hidden>Refresh now</button></div>
+    <div class="scroll"><table id="sources"><caption class="sr">Data source status</caption>
+      <thead><tr><th>Source</th><th>Status</th><th>Last successful refresh (UTC)</th><th>Records</th><th>Errors / notes</th></tr></thead><tbody></tbody></table></div>
+    <h3>Join quality</h3><ul id="join"></ul>
+  </section>
+
+  <section class="card" id="config-sec" aria-labelledby="c-h" hidden><h2 id="c-h">Scoring configuration (administrators)</h2><pre id="config" tabindex="0"></pre></section>
+</main>
+<footer class="muted">All timestamps are UTC. Facts come from the source systems; scores and flags are derived. See docs/ for retention, refresh cadence and data handling.</footer>
+<script src="/app.js" type="module"></script>
+</body>
+</html>
