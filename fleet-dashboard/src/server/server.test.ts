@@ -111,7 +111,7 @@ test("Entra app roles map to the highest granted dashboard role; no role => null
 });
 
 test("CSV mode loads the export folder, joins via mapping, and is not labelled sample", async () => {
-  const { mkdtempSync, copyFileSync, readdirSync } = await import("node:fs");
+  const { mkdtempSync, copyFileSync, readdirSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
   const { join } = await import("node:path");
   const dir = mkdtempSync(join(tmpdir(), "csv-"));
@@ -125,6 +125,7 @@ test("CSV mode loads the export folder, joins via mapping, and is not labelled s
   assert.equal(d.devices.length, 1);
   assert.equal(d.metrics.length, 1); // joined through device_map.csv or identity key
   assert.equal(d.sources.find((x) => x.source === "intune")?.state, "csv_import");
+  rmSync(dir, { recursive: true, force: true });
   assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "csv" }), /CSV_IMPORT_DIR/);
   assert.throws(() => loadSettings({ ...ENV, DATA_MODE: "live" }), /not allowed with DATA_MODE=live/);
 });
